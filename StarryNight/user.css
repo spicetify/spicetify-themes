@@ -271,8 +271,8 @@
   box-shadow: 0 0 5px 5px var(--spice-text);
 }
 
-[data-testid="now-playing-bar"]:has([data-testid="control-button-playpause"][aria-label="Pause"])
-  [data-testid="cover-art-container"] img {
+/* theme.js toggles .starrynight-playing from Spicetify.Player (language independent) */
+.starrynight-playing [data-testid="now-playing-bar"] [data-testid="cover-art-container"] img {
   animation-play-state: running !important;
 }
 
@@ -317,6 +317,35 @@
   top: 0;
   left: 0;
   background-color: transparent;
+  /* keep the animated sky isolated from the rest of the app */
+  contain: strict;
+}
+
+/* static stars, painted once by theme.js */
+.starrynight-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* twinkling: one layer per pattern, only its opacity is animated (GPU, no repaint) */
+.starrynight-twinkle {
+  position: absolute;
+  inset: 0;
+  will-change: opacity;
+  animation: 5s linear infinite;
+}
+
+.starrynight-twinkle-1 { animation-name: twinkle1; }
+.starrynight-twinkle-2 { animation-name: twinkle2; }
+.starrynight-twinkle-3 { animation-name: twinkle3; }
+.starrynight-twinkle-4 { animation-name: twinkle4; }
+
+.starrynight-glow {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
 }
 
 .ffFwfKcPDbmAPLXzxzKq {
@@ -333,107 +362,23 @@ button[data-testid="cover-art-button"] {
 }
 
 @keyframes twinkle1 {
-  0% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  20% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  40% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  60% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  80% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  100% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
+  0%, 80%, 100% { opacity: 1; }
+  20%, 60% { opacity: 0; }
 }
 
 @keyframes twinkle2 {
-  0% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  20% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  40% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  60% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  80% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  100% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
+  0%, 20%, 100% { opacity: 1; }
+  40%, 80% { opacity: 0; }
 }
 
 @keyframes twinkle3 {
-  0% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  20% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  40% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  60% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  80% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  100% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
+  20%, 60% { opacity: 1; }
+  0%, 80%, 100% { opacity: 0; }
 }
 
 @keyframes twinkle4 {
-  0% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  20% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
-
-  40% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  60% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  80% {
-    box-shadow: 0px 0px 8px 2px var(--spice-star-glow);
-  }
-
-  100% {
-    box-shadow: 0px 0px -8px 2px var(--spice-star-glow);
-  }
+  40%, 80% { opacity: 1; }
+  0%, 20%, 100% { opacity: 0; }
 }
 
 @keyframes spin {
@@ -461,7 +406,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   height: 4px;
   background: var(--spice-shooting-star);
   border-radius: 50%;
-  animation: animate 3s linear;
+  /* animated by theme.js (Web Animations API, transform + opacity only) */
+  will-change: transform, opacity;
   left: initial;
   z-index: -1;
 }
@@ -476,18 +422,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   background: linear-gradient(90deg, var(--spice-shooting-star), transparent);
 }
 
-@keyframes animate {
-  0% {
-    transform: rotate(315deg) translateX(0);
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  .starrynight-twinkle,
+  [data-testid="cover-art-container"] img {
+    animation: none !important;
   }
 
-  70% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: rotate(315deg) translateX(-1500px);
-    opacity: 0;
+  .shootingstar {
+    display: none;
   }
 }
