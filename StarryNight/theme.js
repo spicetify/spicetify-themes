@@ -208,12 +208,15 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
   }
 
   // stop the sky while Spotify is hidden or minimized
-  document.addEventListener('visibilitychange', () => {
+  const syncSkyWithVisibility = () => {
     for (const animation of backgroundContainer.getAnimations({ subtree: true })) {
       if (document.hidden) animation.pause();
       else animation.play();
     }
-  });
+  };
+  document.addEventListener('visibilitychange', syncSkyWithVisibility);
+  // Spotify may already be hidden (e.g. started minimized)
+  syncSkyWithVisibility();
 });
 
 // spin the cover art only while playing (works whatever Spotify's language is)
