@@ -23,37 +23,88 @@ function findGridChild(container, area) {
 waitForElement(['#global-nav-bar'], ([globalNav]) => {
   const topContainer = globalNav.parentElement;
   topContainer.classList.add('starrynight-top-container');
-  const r = document.documentElement;
-  const rs = window.getComputedStyle(r);
+  const rs = window.getComputedStyle(document.documentElement);
 
   const backgroundContainer = document.createElement('div');
   backgroundContainer.className = 'starrynight-bg-container';
   // prepend so the sky sits behind the panels instead of over them
   topContainer.prepend(backgroundContainer);
 
-  // create the stars
+  /*
+  Performance notes: the sky used to be one <div> per star (500-2000 nodes) with
+  box-shadow animations, which repainted every frame. Now:
+  - static stars are painted once into a single <canvas> (again only on resize);
+  - twinkling glows sit in 4 layers (one per twinkle pattern) and only their
+    opacity is animated, which the compositor (GPU) handles without repainting;
+  - shooting stars use the Web Animations API (transform/opacity only), so they
+    are restarted without forcing a layout.
+  */
+
+  // create the stars (positions in %, so they follow window resizes)
   const canvasSize =
     backgroundContainer.clientWidth * backgroundContainer.clientHeight;
   const starsFraction = canvasSize / 4000;
+  const stars = [];
   for (let i = 0; i < starsFraction; i++) {
-    const size = Math.random() < 0.5 ? 1 : 2;
-
-    const star = document.createElement('div');
-    star.style.position = 'absolute';
-    star.style.left = `${random(0, 99)}%`;
-    star.style.top = `${random(0, 99)}%`;
-    star.style.opacity = random(0.5, 1);
-    star.style.width = `${size}px`;
-    star.style.height = `${size}px`;
-    star.style.backgroundColor = rs.getPropertyValue('--spice-star');
-    star.style.borderRadius = '50%';
-
-    if (Math.random() < 1 / 5) {
-      star.style.setProperty("animation", `twinkle${Math.floor(Math.random() * 4) + 1} 5s infinite`, "important");
-    }
-
-    backgroundContainer.appendChild(star);
+    stars.push({
+      x: random(0, 99),
+      y: random(0, 99),
+      size: Math.random() < 0.5 ? 1 : 2,
+      opacity: random(0.5, 1),
+      // 1 in 5 stars twinkles, with one of 4 patterns
+      twinkle: Math.random() < 1 / 5 ? Math.floor(Math.random() * 4) : -1,
+    });
   }
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'starrynight-stars';
+  backgroundContainer.appendChild(canvas);
+
+  function drawStars() {
+    const w = backgroundContainer.clientWidth;
+    const h = backgroundContainer.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = rs.getPropertyValue('--spice-star').trim() || '#ffffff';
+    for (const star of stars) {
+      const x = (star.x / 100) * w;
+      const y = (star.y / 100) * h;
+      ctx.globalAlpha = star.opacity;
+      ctx.beginPath();
+      ctx.arc(x + star.size / 2, y + star.size / 2, star.size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  drawStars();
+
+  let resizeTimer;
+  new ResizeObserver(() => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawStars, 150);
+  }).observe(backgroundContainer);
+
+  // twinkling glows: one composited layer per pattern, only its opacity animates
+  const twinkleLayers = [1, 2, 3, 4].map((n) => {
+    const layer = document.createElement('div');
+    layer.className = `starrynight-twinkle starrynight-twinkle-${n}`;
+    return layer;
+  });
+  for (const star of stars) {
+    if (star.twinkle < 0) continue;
+    const glow = document.createElement('div');
+    glow.className = 'starrynight-glow';
+    glow.style.left = `${star.x}%`;
+    glow.style.top = `${star.y}%`;
+    glow.style.width = `${star.size}px`;
+    glow.style.height = `${star.size}px`;
+    glow.style.opacity = star.opacity;
+    twinkleLayers[star.twinkle].appendChild(glow);
+  }
+  backgroundContainer.append(...twinkleLayers);
 
   // handles resizing of playbar panel to match right sidebar below it
   // playbar/right sidebar located by testid / grid area
@@ -75,6 +126,33 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
     });
     resizeObserver.observe(rightbar);
     if (rightbar.firstElementChild) resizeObserver.observe(rightbar.firstElementChild);
+
+    // Spotify only loads a 64px thumbnail for this cover, which the theme shows at
+    // 220px+, so it looks blurry: swap in the 640px version of the same image.
+    const sharpenCover = () => {
+      const img = bar.querySelector('[data-testid="cover-art-container"] img');
+      const match = img && img.src.match(/^https:\/\/i\.scdn\.co\/image\/([0-9a-f]{40})$/);
+      if (!match) return;
+      const current = match[1];
+      const images = (window.Spicetify && Spicetify.Player.data?.item?.images) || [];
+      const large = images.find((i) => i.label === 'large') || images.find((i) => i.label === 'xlarge');
+      let id = large && large.url.split(':').pop();
+      // same picture = same last 24 characters (the first 16 encode the size)
+      if (!id || id.slice(-24) !== current.slice(-24)) {
+        // album covers: ab67616d + size code; 0000b273 is the 640px one
+        id = current.startsWith('ab67616d') ? `ab67616d0000b273${current.slice(16)}` : null;
+      }
+      if (id && id !== current) img.src = `https://i.scdn.co/image/${id}`;
+    };
+    new MutationObserver(sharpenCover).observe(bar, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['src'],
+    });
+    if (window.Spicetify && Spicetify.Player.addEventListener) {
+      Spicetify.Player.addEventListener('songchange', () => setTimeout(sharpenCover, 0));
+    }
+    sharpenCover();
   });
 
   /*
@@ -86,9 +164,13 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
 
   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   */
-  for (let i = 0; i < 4; i++) {
-    const shootingstar = document.createElement('span');
-    shootingstar.className = 'shootingstar';
+  const shootingStarKeyframes = [
+    { transform: 'rotate(315deg) translateX(0)', opacity: 1 },
+    { opacity: 1, offset: 0.7 },
+    { transform: 'rotate(315deg) translateX(-1500px)', opacity: 0 },
+  ];
+
+  function placeShootingStar(shootingstar) {
     if (Math.random() < 0.75) {
       shootingstar.style.top = '-4px'; // hidden off screen when animation is delayed
       shootingstar.style.right = `${random(0, 90)}%`;
@@ -96,34 +178,57 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
       shootingstar.style.top = `${random(0, 50)}%`;
       shootingstar.style.right = '-4px'; // hidden when animation is delayed
     }
-
-    const shootingStarGlowColor = `rgba(${rs.getPropertyValue(
-      '--spice-rgb-shooting-star-glow'
-    )},${0.1})`;
-    shootingstar.style.boxShadow = `0 0 0 4px ${shootingStarGlowColor}, 0 0 0 8px ${shootingStarGlowColor}, 0 0 20px ${shootingStarGlowColor}`;
-
-    shootingstar.style.animationDuration = `${
-      Math.floor(Math.random() * 3) + 3
-    }s`;
-    shootingstar.style.animationDelay = `${Math.floor(Math.random() * 7)}s`;
-
-    backgroundContainer.appendChild(shootingstar);
-
-    shootingstar.addEventListener('animationend', () => {
-      if (Math.random() < 0.75) {
-        shootingstar.style.top = '-4px'; // hidden off screen when animation is delayed
-        shootingstar.style.right = `${random(0, 90)}%`;
-      } else {
-        shootingstar.style.top = `${random(0, 50)}%`;
-        shootingstar.style.right = '-4px'; // hidden when animation is delayed
-      }
-
-      shootingstar.style.animation = 'none'; // Remove animation
-
-      void shootingstar.offsetWidth;
-
-      shootingstar.style.animation = '';
-      shootingstar.style.setProperty("animation-duration", `${Math.floor(Math.random() * 4) + 3}s`, "important");
-    });
   }
+
+  function launchShootingStar(shootingstar, duration, delay) {
+    placeShootingStar(shootingstar);
+    const animation = shootingstar.animate(shootingStarKeyframes, {
+      duration,
+      delay,
+      easing: 'linear',
+    });
+    // relaunch from a new random spot, without forcing a layout
+    animation.onfinish = () =>
+      launchShootingStar(shootingstar, (Math.floor(Math.random() * 4) + 3) * 1000, 0);
+  }
+
+  const shootingStarGlowColor = `rgba(${rs
+    .getPropertyValue('--spice-rgb-shooting-star-glow')
+    .trim()},${0.1})`;
+  for (let i = 0; i < 4; i++) {
+    const shootingstar = document.createElement('span');
+    shootingstar.className = 'shootingstar';
+    shootingstar.style.boxShadow = `0 0 0 4px ${shootingStarGlowColor}, 0 0 0 8px ${shootingStarGlowColor}, 0 0 20px ${shootingStarGlowColor}`;
+    backgroundContainer.appendChild(shootingstar);
+    launchShootingStar(
+      shootingstar,
+      (Math.floor(Math.random() * 3) + 3) * 1000,
+      Math.floor(Math.random() * 7) * 1000
+    );
+  }
+
+  // stop the sky while Spotify is hidden or minimized
+  const syncSkyWithVisibility = () => {
+    for (const animation of backgroundContainer.getAnimations({ subtree: true })) {
+      if (document.hidden) animation.pause();
+      else animation.play();
+    }
+  };
+  document.addEventListener('visibilitychange', syncSkyWithVisibility);
+  // Spotify may already be hidden (e.g. started minimized)
+  syncSkyWithVisibility();
 });
+
+// spin the cover art only while playing (works whatever Spotify's language is)
+(function syncCoverSpin() {
+  const player = window.Spicetify && Spicetify.Player;
+  if (!player || !player.addEventListener || !player.isPlaying) {
+    setTimeout(syncCoverSpin, 300);
+    return;
+  }
+  const update = () =>
+    document.documentElement.classList.toggle('starrynight-playing', !!player.isPlaying());
+  // the event can fire before isPlaying() reflects the new state
+  player.addEventListener('onplaypause', () => setTimeout(update, 0));
+  update();
+})();
