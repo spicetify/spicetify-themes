@@ -210,14 +210,14 @@
 
 /* width 0 + min-width 100%: the right sidebar alone sizes the column, the panel fills it.
    theme.js sets an inline width when the right sidebar is closed. */
-.starrynight-playbar {
+html:not(.starrynight-bottom-bar) .starrynight-playbar {
   margin: 0 !important;
   padding: 0 !important;
   width: 0;
   min-width: max(100%, 280px);
 }
 
-[data-testid="now-playing-bar"] {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-bar"] {
   height: auto !important;
   min-height: 0 !important;
   min-width: 0 !important;
@@ -225,13 +225,13 @@
 }
 
 /* stack left / center / right sections vertically */
-[data-testid="now-playing-bar"] > div {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-bar"] > div {
   flex-direction: column !important;
   height: auto !important;
   gap: 8px;
 }
 
-[data-testid="now-playing-bar"] > div > div {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-bar"] > div > div {
   width: 100% !important;
   max-width: none !important;
   min-width: 0 !important;
@@ -239,14 +239,14 @@
 }
 
 /* cover art on top, title + heart centered below */
-[data-testid="now-playing-widget-v2"] {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] {
   flex-direction: row !important;
   flex-wrap: wrap !important;
   justify-content: center !important;
   width: 100%;
 }
 
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] {
   flex: 0 0 100% !important;
   display: flex;
   justify-content: center;
@@ -254,14 +254,14 @@
   margin: 0 !important;
 }
 
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] > div,
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] [data-testid="cover-drop-target"] {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] > div,
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] [data-testid="cover-drop-target"] {
   height: 220px !important;
   width: 220px !important;
   background-color: #00000000 !important;
 }
 
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] img {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] img {
   height: 220px !important;
   width: 220px !important;
   border-radius: 50% !important;
@@ -272,38 +272,38 @@
 }
 
 /* theme.js toggles .starrynight-playing from Spicetify.Player (language independent) */
-.starrynight-playing [data-testid="now-playing-bar"] [data-testid="cover-art-container"] img {
+html:not(.starrynight-bottom-bar).starrynight-playing [data-testid="now-playing-bar"] [data-testid="cover-art-container"] img {
   animation-play-state: running !important;
 }
 
 /* clip every layer in the cover slot to the circle (hover overlays, placeholders) */
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] * {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] * {
   border-radius: 50% !important;
 }
 
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] > div {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] > div {
   overflow: hidden;
   border-radius: 50% !important;
   box-shadow: 0 0 5px 5px var(--spice-text);
 }
 
-[data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] img {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-widget-v2"] [data-testid="cover-art-container"] img {
   box-shadow: none !important;
 }
 
 /* progress bar above the buttons */
-[data-testid="player-controls"] {
+html:not(.starrynight-bottom-bar) [data-testid="player-controls"] {
   display: flex !important;
   flex-direction: column-reverse !important;
   width: 100% !important;
 }
 
-[data-testid="player-controls"] > div {
+html:not(.starrynight-bottom-bar) [data-testid="player-controls"] > div {
   width: 100% !important;
 }
 
 /* extra controls (lyrics, queue, volume...) */
-[data-testid="now-playing-bar"] > div > div:last-child > div {
+html:not(.starrynight-bottom-bar) [data-testid="now-playing-bar"] > div > div:last-child > div {
   justify-content: space-evenly !important;
   width: 100%;
 }
@@ -352,7 +352,7 @@
   background-color: #00000000 !important;
 }
 
-button[data-testid="cover-art-button"] {
+html:not(.starrynight-bottom-bar) button[data-testid="cover-art-button"] {
   height: 220px !important;
   width: 220px !important;
   margin: auto;
@@ -420,6 +420,27 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   width: 300px;
   height: 1px;
   background: linear-gradient(90deg, var(--spice-shooting-star), transparent);
+}
+
+/* ---------- settings (profile menu > StarryNight, classes set by theme.js) ---------- */
+
+/* "Player: bar at the bottom": Spotify's own playbar, across the bottom of the window */
+.starrynight-bottom-bar .starrynight-top-container {
+  grid-template:
+    "top-banner      top-banner      top-banner"      auto
+    "global-nav      global-nav      global-nav"      auto
+    "left-sidebar    main-view       right-sidebar"   1fr
+    "now-playing-bar now-playing-bar now-playing-bar" auto
+    / auto 1fr auto !important;
+}
+
+.starrynight-no-twinkle .starrynight-twinkle,
+.starrynight-no-spin [data-testid="cover-art-container"] img {
+  animation: none !important;
+}
+
+.starrynight-no-shooting .shootingstar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

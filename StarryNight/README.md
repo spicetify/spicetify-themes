@@ -17,6 +17,16 @@
 ### Sunrise
 ![Sunrise](images/sunrise.png)
 
+## Settings
+
+Open the profile menu (your picture, top right) and go to **StarryNight**. Changes apply right away and are kept between restarts.
+
+- **Player**: the spinning cover on the right (default), or Spotify's usual playbar at the bottom.
+- **Shooting stars** and **Twinkling stars**: turn each animation on or off.
+- **Star density**: low, normal or high.
+- **Spin the cover while playing**: turn the turntable rotation on or off.
+- **Power saver**: turns every animation off at once, for laptops or slower PCs. Animations are also off when your system asks for reduced motion.
+
 ## More
 
 > Playbar panel is resizable using the resize bar from Now Playing View and Queue card.
