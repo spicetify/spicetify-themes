@@ -19,6 +19,45 @@ function findGridChild(container, area) {
   );
 }
 
+/* ---------- settings (profile menu > StarryNight) ---------- */
+
+const SETTINGS_KEY = 'starrynight:settings';
+const DEFAULT_SETTINGS = {
+  layout: 'turntable', // 'turntable' (cover on the right) or 'bar' (Spotify's bottom playbar)
+  shootingStars: true,
+  twinkle: true,
+  density: 'normal', // 'low', 'normal' or 'high'
+  spin: true,
+  powerSaver: false, // turns every animation off at once
+};
+const STAR_DENSITY = { low: 0.5, normal: 1, high: 1.75 };
+
+const settings = (() => {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+})();
+
+// CSS reads these classes; the sky listens to 'starrynight-settings' for the rest
+function applySettings() {
+  const root = document.documentElement.classList;
+  root.toggle('starrynight-bottom-bar', settings.layout === 'bar');
+  root.toggle('starrynight-no-shooting', !settings.shootingStars || settings.powerSaver);
+  root.toggle('starrynight-no-twinkle', !settings.twinkle || settings.powerSaver);
+  root.toggle('starrynight-no-spin', !settings.spin || settings.powerSaver);
+  document.dispatchEvent(new Event('starrynight-settings'));
+}
+
+function updateSetting(key, value) {
+  settings[key] = value;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  applySettings();
+}
+
+applySettings();
+
 // Spotify 1.3.6 removed .Root__top-container; the global nav's parent is the root grid
 waitForElement(['#global-nav-bar'], ([globalNav]) => {
   const topContainer = globalNav.parentElement;
@@ -41,20 +80,24 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
   */
 
   // create the stars (positions in %, so they follow window resizes)
-  const canvasSize =
-    backgroundContainer.clientWidth * backgroundContainer.clientHeight;
-  const starsFraction = canvasSize / 4000;
-  const stars = [];
-  for (let i = 0; i < starsFraction; i++) {
-    stars.push({
-      x: random(0, 99),
-      y: random(0, 99),
-      size: Math.random() < 0.5 ? 1 : 2,
-      opacity: random(0.5, 1),
-      // 1 in 5 stars twinkles, with one of 4 patterns
-      twinkle: Math.random() < 1 / 5 ? Math.floor(Math.random() * 4) : -1,
-    });
+  let stars = [];
+  function createStars() {
+    const canvasSize =
+      backgroundContainer.clientWidth * backgroundContainer.clientHeight;
+    const starsFraction = (canvasSize / 4000) * (STAR_DENSITY[settings.density] || 1);
+    stars = [];
+    for (let i = 0; i < starsFraction; i++) {
+      stars.push({
+        x: random(0, 99),
+        y: random(0, 99),
+        size: Math.random() < 0.5 ? 1 : 2,
+        opacity: random(0.5, 1),
+        // 1 in 5 stars twinkles, with one of 4 patterns
+        twinkle: Math.random() < 1 / 5 ? Math.floor(Math.random() * 4) : -1,
+      });
+    }
   }
+  createStars();
 
   const canvas = document.createElement('canvas');
   canvas.className = 'starrynight-stars';
@@ -93,18 +136,32 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
     layer.className = `starrynight-twinkle starrynight-twinkle-${n}`;
     return layer;
   });
-  for (const star of stars) {
-    if (star.twinkle < 0) continue;
-    const glow = document.createElement('div');
-    glow.className = 'starrynight-glow';
-    glow.style.left = `${star.x}%`;
-    glow.style.top = `${star.y}%`;
-    glow.style.width = `${star.size}px`;
-    glow.style.height = `${star.size}px`;
-    glow.style.opacity = star.opacity;
-    twinkleLayers[star.twinkle].appendChild(glow);
+  function placeGlows() {
+    for (const layer of twinkleLayers) layer.replaceChildren();
+    for (const star of stars) {
+      if (star.twinkle < 0) continue;
+      const glow = document.createElement('div');
+      glow.className = 'starrynight-glow';
+      glow.style.left = `${star.x}%`;
+      glow.style.top = `${star.y}%`;
+      glow.style.width = `${star.size}px`;
+      glow.style.height = `${star.size}px`;
+      glow.style.opacity = star.opacity;
+      twinkleLayers[star.twinkle].appendChild(glow);
+    }
   }
+  placeGlows();
   backgroundContainer.append(...twinkleLayers);
+
+  // "Star density" setting: rebuild the sky only when the density really changed
+  let skyDensity = settings.density;
+  document.addEventListener('starrynight-settings', () => {
+    if (settings.density === skyDensity) return;
+    skyDensity = settings.density;
+    createStars();
+    drawStars();
+    placeGlows();
+  });
 
   // handles resizing of playbar panel to match right sidebar below it
   // playbar/right sidebar located by testid / grid area
@@ -119,13 +176,16 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
     // width (420px) when the right sidebar is closed.
     // the grid slot always stretches to the column, so measure the sidebar inside it
     // (collapsed, Spotify leaves a ~40px peek strip)
-    const resizeObserver = new ResizeObserver(() => {
+    // with the bottom bar layout, Spotify sizes its playbar itself
+    const updatePlaybarWidth = () => {
       const sidebar = rightbar.firstElementChild || rightbar;
       const sidebarOpen = sidebar.getBoundingClientRect().width > 50;
-      playbar.style.width = sidebarOpen ? '' : '420px';
-    });
+      playbar.style.width = sidebarOpen || settings.layout === 'bar' ? '' : '420px';
+    };
+    const resizeObserver = new ResizeObserver(updatePlaybarWidth);
     resizeObserver.observe(rightbar);
     if (rightbar.firstElementChild) resizeObserver.observe(rightbar.firstElementChild);
+    document.addEventListener('starrynight-settings', updatePlaybarWidth);
 
     // Spotify only loads a 64px thumbnail for this cover, which the theme shows at
     // 220px+, so it looks blurry: swap in the 640px version of the same image.
@@ -207,17 +267,58 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
     );
   }
 
-  // stop the sky while Spotify is hidden or minimized
+  // stop the sky while Spotify is hidden or minimized, and the shooting stars while
+  // they are turned off (CSS hides them; pausing stops their animation work too)
   const syncSkyWithVisibility = () => {
+    const shootingOff = document.documentElement.classList.contains('starrynight-no-shooting');
     for (const animation of backgroundContainer.getAnimations({ subtree: true })) {
-      if (document.hidden) animation.pause();
+      const isShootingStar = animation.effect?.target?.classList.contains('shootingstar');
+      if (document.hidden || (isShootingStar && shootingOff)) animation.pause();
       else animation.play();
     }
   };
   document.addEventListener('visibilitychange', syncSkyWithVisibility);
+  document.addEventListener('starrynight-settings', syncSkyWithVisibility);
   // Spotify may already be hidden (e.g. started minimized)
   syncSkyWithVisibility();
 });
+
+// settings menu, in the profile menu (top right)
+(function registerSettingsMenu() {
+  const Menu = window.Spicetify && Spicetify.Menu;
+  if (!Menu || !Menu.Item || !Menu.SubMenu) {
+    setTimeout(registerSettingsMenu, 300);
+    return;
+  }
+  const items = [];
+  // a checkable item; isOn() tells whether it is ticked for the current settings
+  const item = (name, isOn, onClick) => {
+    const menuItem = new Menu.Item(name, isOn(), onClick);
+    items.push({ menuItem, isOn });
+    return menuItem;
+  };
+  const toggle = (name, key) =>
+    item(name, () => settings[key], () => updateSetting(key, !settings[key]));
+  const choice = (name, key, value) =>
+    item(name, () => settings[key] === value, () => updateSetting(key, value));
+
+  new Menu.SubMenu('StarryNight', [
+    choice('Player: turntable on the right', 'layout', 'turntable'),
+    choice('Player: bar at the bottom', 'layout', 'bar'),
+    toggle('Shooting stars', 'shootingStars'),
+    toggle('Twinkling stars', 'twinkle'),
+    choice('Star density: low', 'density', 'low'),
+    choice('Star density: normal', 'density', 'normal'),
+    choice('Star density: high', 'density', 'high'),
+    toggle('Spin the cover while playing', 'spin'),
+    toggle('Power saver (no animations)', 'powerSaver'),
+  ]).register();
+
+  // keep every tick in step with the settings
+  document.addEventListener('starrynight-settings', () => {
+    for (const { menuItem, isOn } of items) menuItem.setState(isOn());
+  });
+})();
 
 // spin the cover art only while playing (works whatever Spotify's language is)
 (function syncCoverSpin() {
