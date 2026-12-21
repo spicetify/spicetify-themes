@@ -62,10 +62,13 @@
   background: #00000000 !important;
 }
 
-/* collapsed sidebar: the (now transparent) strip used to cover the peeking content */
-.starrynight-rightbar .Root__right-sidebar-peek:not(.Root__right-sidebar-expanded):not(:hover)
+/* collapsed sidebar: the (now transparent) strip used to cover the peeking content.
+   Keep it hidden on hover too: the peek would show a cropped Now Playing view in the
+   40px strip. The "show Now Playing view" button lives in the overlay and stays. */
+.starrynight-rightbar .Root__right-sidebar-peek:not(.Root__right-sidebar-expanded)
   .Root__right-sidebar-peekContent {
   opacity: 0;
+  visibility: hidden;
 }
 
 /* all StarryNight schemes use a light button color, so primary buttons need dark text
