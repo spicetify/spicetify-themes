@@ -52,7 +52,11 @@ function applySettings() {
 
 function updateSetting(key, value) {
   settings[key] = value;
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // storage blocked or full: still apply the change for this session
+  }
   applySettings();
 }
 
@@ -247,6 +251,9 @@ waitForElement(['#global-nav-bar'], ([globalNav]) => {
       delay,
       easing: 'linear',
     });
+    // a relaunch can happen right after a sync: start paused if the sky should be still
+    if (document.hidden || document.documentElement.classList.contains('starrynight-no-shooting'))
+      animation.pause();
     // relaunch from a new random spot, without forcing a layout
     animation.onfinish = () =>
       launchShootingStar(shootingstar, (Math.floor(Math.random() * 4) + 3) * 1000, 0);
