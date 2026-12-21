@@ -57,6 +57,7 @@
 .starrynight-rightbar aside,
 .starrynight-rightbar aside::before,
 .starrynight-rightbar aside::after,
+.starrynight-rightbar aside > [data-npv-root],
 .starrynight-rightbar .Root__right-sidebar-overlayWrapper > div:not(.Root__right-sidebar-peekContent),
 .starrynight-rightbar .Root__right-sidebar-fauxMainViewEnd > div {
   background: #00000000 !important;
